@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>dsn Visualizer</title>
+  <style>
+    body {
+      background: #0a0a0a;
+      color: #e0e0e0;
+      font-family: monospace;
+      padding: 20px;
+    }
+    h2 {
+      color: #00ffc8;
+    }
+    canvas {
+      border: 1px solid #00ffc8;
+      background: #111;
+      display: block;
+      margin-top: 10px;
+    }
+    .log {
+      margin-top: 10px;
+      background: #222;
+      padding: 10px;
+      max-height: 180px;
+      overflow-y: auto;
+      border: 1px solid #444;
+    }
+    input[type="range"] {
+      width: 300px;
+    }
+    label {
+      color: #ccc;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h2>SimuLang dsⁿ Visualizer</h2>
+  <label for="nRange">Dimension (n): <span id="nValue">64</span></label><br>
+  <input type="range" id="nRange" min="2" max="512" value="64">
+  <canvas id="dsnCanvas" width="800" height="800"></canvas>
+  <div class="log" id="log"></div>
+
+  <script>
+    const range = document.getElementById('nRange');
+    const nVal = document.getElementById('nValue');
+    const canvas = document.getElementById('dsnCanvas');
+    const ctx = canvas.getContext('2d');
+    const log = document.getElementById('log');
+
+    let animationFrame = 0;
+    let pulseTime = 0;
+    let points = [];
+    let currentN = 64;
+
+    function logMsg(msg) {
+      const div = document.createElement('div');
+      div.textContent = msg;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function clearLog() {
+      log.innerHTML = '';
+    }
+
+    function drawDsn(n) {
+      currentN = n;
+      points = [];
+      const centerX = 400, centerY = 400, radius = 280;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      clearLog();
+      logMsg("Initializing dsⁿ with n = " + n);
+
+      ctx.fillStyle = '#00ffc8';
+      for (let i = 0; i < n; i++) {
+        const angle = (2 * Math.PI / n) * i;
+        const x = centerX + radius * Math.cos(angle);
+        const y = centerY + radius * Math.sin(angle);
+        points.push({ x, y });
+
+        ctx.beginPath();
+        ctx.arc(x, y, 2, 0, 2 * Math.PI);
+        ctx.fill();
+        logMsg("Δ" + (i+1) + " at (" + x.toFixed(1) + ", " + y.toFixed(1) + ")");
+      }
+
+      const contradictionX = centerX + 50;
+      const contradictionY = centerY - 50;
+      ctx.fillStyle = '#ffcc00';
+      ctx.beginPath();
+      ctx.arc(contradictionX, contradictionY, 6, 0, 2 * Math.PI);
+      ctx.fill();
+      logMsg("Contradiction focal point at (" + contradictionX + ", " + contradictionY + ")");
+
+      ctx.strokeStyle = '#888';
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(100, 100, 600, 600);
+      ctx.setLineDash([]);
+      logMsg("Boundary [0.." + n + "] projected around origin.");
+
+      animateBifurcations(n, centerX, centerY);
+    }
+
+    function animateBifurcations(n, cx, cy) {
+      const layers = Math.min(8, Math.floor(Math.log2(n)));
+      let d = 1;
+      let interval = setInterval(() => {
+        if (d > layers) {
+          clearInterval(interval);
+          return;
+        }
+        const size = 30 * d;
+        ctx.strokeStyle = `hsl(${(d * 40 + animationFrame * 2) % 360}, 100%, 60%)`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - size / 2, cy - size / 2, size, size);
+        logMsg("Animated bifurcation layer " + d);
+        d++;
+      }, 150);
+    }
+
+    function animateTensorLines() {
+      const cx = 400, cy = 400;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawDsn(currentN);
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const wave = Math.sin(pulseTime + i * 0.1);
+        const oscillation = wave * 10;
+        const endX = p.x + oscillation * Math.cos(i);
+        const endY = p.y + oscillation * Math.sin(i);
+
+        const gradient = ctx.createLinearGradient(cx, cy, endX, endY);
+        gradient.addColorStop(0, `rgba(255, 255, 255, ${0.2 + 0.2 * wave})`);
+        gradient.addColorStop(1, `rgba(85, 170, 255, ${0.5 + 0.5 * wave})`);
+
+        ctx.strokeStyle = gradient;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+      }
+
+      pulseTime += 0.05;
+      requestAnimationFrame(animateTensorLines);
+    }
+
+    range.addEventListener('input', () => {
+      const n = parseInt(range.value);
+      nVal.textContent = n;
+      animationFrame++;
+      drawDsn(n);
+    });
+
+    drawDsn(parseInt(range.value));
+    requestAnimationFrame(animateTensorLines);
+  </script>
+</body>
+</html>
